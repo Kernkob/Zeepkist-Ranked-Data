@@ -92,7 +92,6 @@
   <div id="content"><div class="count">Loading…</div></div>
 </div>
 
-<script>window.__EMBED__ = {"userdata":{"702633794024374403":{"steamname":"Kernkob","steamID":"76561199024808939","MMR":1849,"rank":3},"573169135295660050":{"steamname":"Hydro","steamID":"76561199027567424","MMR":1491,"rank":4},"221699083734089729":{"steamname":"PandaMane","steamID":"76561198253679880","MMR":1600,"rank":3},"332844212619968513":{"steamname":"Quickracer10","steamID":"76561198149636594","MMR":1632,"rank":3},"545115569624580107":{"steamname":"An Actual g00se","steamID":"76561199147780037","MMR":1296,"rank":4},"355925477032198156":{"steamname":"IronDragon111000","steamID":"76561198103955123","MMR":1160,"rank":4},"143490135105863680":{"steamname":"variableferret","steamID":"76561198157436732","MMR":1204,"rank":4},"282845456386621442":{"steamname":"aizpun","steamID":"76561197972890120","MMR":1244,"rank":4},"393485108293795840":{"steamname":"Shattersmith","steamID":"76561198104372256","MMR":1564,"rank":3}},"history":[{"date":"2026-07-08 23:59:23.385663","players":{"76561199024808939":[1817,40],"76561199027567424":[1495,-40]},"results":[["Kernkob"],["Hydro"]]},{"date":"2026-07-09 00:20:31.283509","players":{"76561199024808939":[1857,-8],"76561198104372256":[1600,-36],"76561198157436732":[1200,4],"76561199027567424":[1455,36],"76561197972890120":[1200,44],"76561198103955123":[1200,-40]},"results":[["Kernkob","Hydro"],["Shattersmith","aizpun"],["variableferret","IronDragon111000"]]}]};</script>
 <script>
 /* ------------------------------------------------------------------
    Data source. The page reads straight from Kern's GitHub repo (raw),
@@ -101,9 +100,6 @@
    NOTE: the git fetch only works while the data is PUBLICLY readable
    (public repo / gist / Pages). Private repo -> falls back to snapshot.
 ------------------------------------------------------------------ */
-const GIT_USER = "Kernkob", GIT_REPO = "Zeepkist-Ranked-Lounge", GIT_BRANCH = "main";
-const GIT_BASE  = `https://raw.githubusercontent.com/${GIT_USER}/${GIT_REPO}/${GIT_BRANCH}/`;
-const DATA_BASE = "./";   // local same-folder fallback (the .bat / a hosted copy)
 
 const TIERS = {1:"Ichor",2:"Diamond",3:"Platinum",4:"Gold",5:"Silver",6:"Bronze"};
 
@@ -198,35 +194,25 @@ function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 
 /* -------- boot -------- */
 let VIEWS = {};
-async function fetchPair(base){
-  const [userdata, history] = await Promise.all([
-    fetch(base+"userdata.json",   {cache:"no-store"}).then(r=>{ if(!r.ok) throw 0; return r.json(); }),
-    fetch(base+"matchhistory.json",{cache:"no-store"}).then(r=>{ if(!r.ok) throw 0; return r.json(); }),
-  ]);
-  return { userdata, history };
-}
-async function loadData(){
-  // 1) LIVE from git — the whole point: current data on every open
-  try{ return { ...(await fetchPair(GIT_BASE)),  source:"live from GitHub" }; }catch(e){}
-  // 2) local files sitting next to this page (served over http, e.g. the .bat)
-  try{ return { ...(await fetchPair(DATA_BASE)), source:"local files" }; }catch(e){}
-  // 3) baked-in snapshot — plain double-click, offline, or private repo
-  if(window.__EMBED__) return { userdata:window.__EMBED__.userdata, history:window.__EMBED__.history, source:"offline snapshot" };
-  throw new Error("no data source reachable");
+async function fetchJSON(file){
+  const res = await fetch(file, {cache:"no-store"});
+  if(!res.ok) throw new Error(`${file} returned ${res.status}`);
+  return res.json();
 }
 async function boot(){
-  const content = document.getElementById("content");
   try{
-    const { userdata, history, source } = await loadData();
+    const [userdata, history] = await Promise.all([
+      fetchJSON("userdata.json"),
+      fetchJSON("matchhistory.json"),
+    ]);
     const nameToId = nameIndex(userdata);
     const board = buildLeaderboard(userdata);
     const matches = history.map(m=>buildMatch(m,nameToId)).reverse(); // newest first
     VIEWS = { board: renderBoard(board), matches: renderMatches(matches) };
-    const p = document.getElementById("prelim");
-    if(p) p.textContent = "preview · " + source;
     show("board");
   }catch(e){
-    content.innerHTML = `<div class="err">Couldn't load data: ${esc(e.message)}</div>`;
+    document.getElementById("content").innerHTML =
+      `<div class="err">Couldn't load data: ${esc(e.message)}</div>`;
   }
 }
 function show(v){
