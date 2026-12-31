@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeepkist Ranked Lounge</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --text:#e7eaf0; --muted:#9aa4b2; --accent:#5b8cff;
+    --pos:#37d67a; --neg:#ff6b6b;
+    /* rank tiers 1..6 */
+    --t1:#ff4d5e; --t2:#7cc7ff; --t3:#39d3c0; --t4:#f5c518; --t5:#c3ccd6; --t6:#c17a3f;
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg:#f4f6fa; --panel:#ffffff; --panel2:#f0f2f7; --line:#e2e6ee;
+      --text:#1a1e26; --muted:#5b6472; --accent:#2f6bff;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:820px; margin:0 auto; padding:28px 18px 60px}
+  header{margin-bottom:22px}
+  h1{font-size:26px; margin:0 0 4px; letter-spacing:-.02em}
+  .sub{color:var(--muted); font-size:14px}
+  .prelim{
+    display:inline-block; margin-top:10px; font-size:12px; color:var(--muted);
+    background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:3px 9px;
+  }
+  .tabs{display:flex; gap:6px; margin:22px 0 16px}
+  .tab{
+    appearance:none; border:1px solid var(--line); background:var(--panel);
+    color:var(--muted); padding:8px 16px; border-radius:9px; cursor:pointer; font-size:14px; font-weight:600;
+  }
+  .tab.active{background:var(--accent); border-color:var(--accent); color:#fff}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden}
+  .count{color:var(--muted); font-size:13px; margin:0 0 14px}
+
+  /* leaderboard table */
+  table{width:100%; border-collapse:collapse}
+  th,td{text-align:left; padding:12px 16px; border-bottom:1px solid var(--line)}
+  th{font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:600}
+  tbody tr:last-child td{border-bottom:none}
+  td.pos{width:44px; color:var(--muted); font-variant-numeric:tabular-nums}
+  td.name{font-weight:600}
+  td.mmr{text-align:right; font-variant-numeric:tabular-nums; font-weight:700}
+  .medal{font-size:15px}
+
+  .tier{
+    display:inline-block; font-size:11.5px; font-weight:700; letter-spacing:.03em;
+    padding:3px 9px; border-radius:999px; color:#0c0e12; white-space:nowrap;
+  }
+  .tier.t1{background:var(--t1); color:#fff} .tier.t2{background:var(--t2)}
+  .tier.t3{background:var(--t3)} .tier.t4{background:var(--t4)}
+  .tier.t5{background:var(--t5)} .tier.t6{background:var(--t6); color:#fff}
+
+  /* match cards */
+  .match{border:1px solid var(--line); background:var(--panel); border-radius:14px; padding:16px 18px; margin-bottom:14px}
+  .match .when{color:var(--muted); font-size:13px; margin-bottom:12px}
+  .team{display:flex; align-items:flex-start; gap:12px; padding:9px 0; border-top:1px dashed var(--line)}
+  .team:first-of-type{border-top:none}
+  .place{min-width:30px; font-weight:700; color:var(--muted); font-variant-numeric:tabular-nums}
+  .team.win .place{color:var(--t4)}
+  .players{display:flex; flex-direction:column; gap:5px; flex:1}
+  .prow{display:flex; align-items:center; gap:10px; justify-content:space-between}
+  .pname{font-weight:600}
+  .delta{font-variant-numeric:tabular-nums; font-weight:700; font-size:13.5px}
+  .delta.up{color:var(--pos)} .delta.down{color:var(--neg)}
+  .after{color:var(--muted); font-size:12.5px; font-variant-numeric:tabular-nums; min-width:56px; text-align:right}
+  .err{color:var(--neg); padding:20px; font-size:14px}
+  @media (max-width:520px){ .after{display:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Zeepkist Ranked Lounge</h1>
+    <div class="sub">Leaderboard &amp; match history</div>
+    <span class="prelim" id="prelim">preliminary preview</span>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-view="board">Leaderboard</button>
+    <button class="tab" data-view="matches">Match History</button>
+  </div>
+
+  <div id="content"><div class="count">Loading…</div></div>
+</div>
+
+<script>window.__EMBED__ = {"userdata":{"702633794024374403":{"steamname":"Kernkob","steamID":"76561199024808939","MMR":1849,"rank":3},"573169135295660050":{"steamname":"Hydro","steamID":"76561199027567424","MMR":1491,"rank":4},"221699083734089729":{"steamname":"PandaMane","steamID":"76561198253679880","MMR":1600,"rank":3},"332844212619968513":{"steamname":"Quickracer10","steamID":"76561198149636594","MMR":1632,"rank":3},"545115569624580107":{"steamname":"An Actual g00se","steamID":"76561199147780037","MMR":1296,"rank":4},"355925477032198156":{"steamname":"IronDragon111000","steamID":"76561198103955123","MMR":1160,"rank":4},"143490135105863680":{"steamname":"variableferret","steamID":"76561198157436732","MMR":1204,"rank":4},"282845456386621442":{"steamname":"aizpun","steamID":"76561197972890120","MMR":1244,"rank":4},"393485108293795840":{"steamname":"Shattersmith","steamID":"76561198104372256","MMR":1564,"rank":3}},"history":[{"date":"2026-07-08 23:59:23.385663","players":{"76561199024808939":[1817,40],"76561199027567424":[1495,-40]},"results":[["Kernkob"],["Hydro"]]},{"date":"2026-07-09 00:20:31.283509","players":{"76561199024808939":[1857,-8],"76561198104372256":[1600,-36],"76561198157436732":[1200,4],"76561199027567424":[1455,36],"76561197972890120":[1200,44],"76561198103955123":[1200,-40]},"results":[["Kernkob","Hydro"],["Shattersmith","aizpun"],["variableferret","IronDragon111000"]]}]};</script>
+<script>
+/* ------------------------------------------------------------------
+   Data source. The page reads straight from Kern's GitHub repo (raw),
+   so a plain double-click shows CURRENT standings every time — no
+   rebuild. Falls back to local files, then to a baked-in snapshot.
+   NOTE: the git fetch only works while the data is PUBLICLY readable
+   (public repo / gist / Pages). Private repo -> falls back to snapshot.
+------------------------------------------------------------------ */
+const GIT_USER = "Kernkob", GIT_REPO = "Zeepkist-Ranked-Lounge", GIT_BRANCH = "main";
+const GIT_BASE  = `https://raw.githubusercontent.com/${GIT_USER}/${GIT_REPO}/${GIT_BRANCH}/`;
+const DATA_BASE = "./";   // local same-folder fallback (the .bat / a hosted copy)
+
+const TIERS = {1:"Ichor",2:"Diamond",3:"Platinum",4:"Gold",5:"Silver",6:"Bronze"};
+
+// mirrors the bot's mmr_to_rank() so we can label a per-match resulting tier
+function mmrToRank(mmr){
+  if(mmr < 500) return 6;
+  if(mmr < 1000) return 5;
+  if(mmr < 1500) return 4;
+  if(mmr < 2000) return 3;
+  if(mmr < 2500) return 2;
+  return 1;
+}
+function tierBadge(rank){
+  return `<span class="tier t${rank}">${TIERS[rank]||"?"}</span>`;
+}
+function fmtDate(s){
+  // "2026-07-09 00:20:31.283659" -> local Date (no tz in source)
+  const iso = String(s).replace(" ","T").split(".")[0];
+  const d = new Date(iso);
+  if(isNaN(d)) return String(s);
+  return d.toLocaleString(undefined,{month:"short",day:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});
+}
+const medal = ["\u{1F947}","\u{1F948}","\u{1F949}"]; // 1st,2nd,3rd
+const ordinal = n => n+["th","st","nd","rd"][((n%100)>10&&(n%100)<14)?0:(n%10<4?n%10:0)];
+
+/* -------- transforms (kept pure so they're testable) -------- */
+function buildLeaderboard(userdata){
+  return Object.values(userdata)
+    .map(u => ({ name:u.steamname, steamId:u.steamID, mmr:Math.round(u.MMR), rank:u.rank }))
+    .sort((a,b) => b.mmr - a.mmr);
+}
+function nameIndex(userdata){
+  const m = {};
+  for(const u of Object.values(userdata)) m[u.steamname] = String(u.steamID);
+  return m;
+}
+function buildMatch(match, nameToId){
+  const teams = match.results.map((teamNames, i) => {
+    const players = teamNames.map(name => {
+      const id = nameToId[name];
+      const rec = id ? match.players[id] : null;      // [mmrBefore, change]
+      if(!rec) return { name, change:null, after:null };
+      const before = rec[0], change = rec[1];
+      return { name, change, after:Math.round(before+change) };
+    });
+    return { place:i+1, players };
+  });
+  return { when:match.date, teams };
+}
+
+/* -------- rendering -------- */
+function renderBoard(board){
+  let rows = board.map((p,i) => {
+    const m = i<3 ? `<span class="medal">${medal[i]}</span>` : (i+1);
+    return `<tr>
+      <td class="pos">${m}</td>
+      <td class="name">${esc(p.name)}</td>
+      <td>${tierBadge(p.rank)}</td>
+      <td class="mmr">${p.mmr}</td>
+    </tr>`;
+  }).join("");
+  return `<p class="count">${board.length} ranked players</p>
+    <div class="panel"><table>
+      <thead><tr><th>#</th><th>Player</th><th>Tier</th><th style="text-align:right">MMR</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>`;
+}
+function renderMatches(matches){
+  if(!matches.length) return `<p class="count">No matches logged yet.</p>`;
+  const cards = matches.map(mt => {
+    const teams = mt.teams.map(t => {
+      const isWin = t.place===1;
+      const badge = t.place<=3 ? `<span class="medal">${medal[t.place-1]}</span>` : ordinal(t.place);
+      const prows = t.players.map(p => {
+        let delta = "&mdash;", after = "";
+        if(p.change!==null){
+          const up = p.change >= 0;
+          delta = `<span class="delta ${up?"up":"down"}">${up?"+":""}${p.change}</span>`;
+          after = `<span class="after">${p.after} MMR</span>`;
+        }
+        return `<div class="prow"><span class="pname">${esc(p.name)}</span>
+          <span>${delta} ${after}</span></div>`;
+      }).join("");
+      return `<div class="team ${isWin?"win":""}"><div class="place">${badge}</div>
+        <div class="players">${prows}</div></div>`;
+    }).join("");
+    return `<div class="match"><div class="when">${fmtDate(mt.when)}</div>${teams}</div>`;
+  }).join("");
+  return `<p class="count">${matches.length} match${matches.length===1?"":"es"} logged</p>${cards}`;
+}
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+/* -------- boot -------- */
+let VIEWS = {};
+async function fetchPair(base){
+  const [userdata, history] = await Promise.all([
+    fetch(base+"userdata.json",   {cache:"no-store"}).then(r=>{ if(!r.ok) throw 0; return r.json(); }),
+    fetch(base+"matchhistory.json",{cache:"no-store"}).then(r=>{ if(!r.ok) throw 0; return r.json(); }),
+  ]);
+  return { userdata, history };
+}
+async function loadData(){
+  // 1) LIVE from git — the whole point: current data on every open
+  try{ return { ...(await fetchPair(GIT_BASE)),  source:"live from GitHub" }; }catch(e){}
+  // 2) local files sitting next to this page (served over http, e.g. the .bat)
+  try{ return { ...(await fetchPair(DATA_BASE)), source:"local files" }; }catch(e){}
+  // 3) baked-in snapshot — plain double-click, offline, or private repo
+  if(window.__EMBED__) return { userdata:window.__EMBED__.userdata, history:window.__EMBED__.history, source:"offline snapshot" };
+  throw new Error("no data source reachable");
+}
+async function boot(){
+  const content = document.getElementById("content");
+  try{
+    const { userdata, history, source } = await loadData();
+    const nameToId = nameIndex(userdata);
+    const board = buildLeaderboard(userdata);
+    const matches = history.map(m=>buildMatch(m,nameToId)).reverse(); // newest first
+    VIEWS = { board: renderBoard(board), matches: renderMatches(matches) };
+    const p = document.getElementById("prelim");
+    if(p) p.textContent = "preview · " + source;
+    show("board");
+  }catch(e){
+    content.innerHTML = `<div class="err">Couldn't load data: ${esc(e.message)}</div>`;
+  }
+}
+function show(v){
+  document.getElementById("content").innerHTML = VIEWS[v] || "";
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active", t.dataset.view===v));
+}
+document.querySelectorAll(".tab").forEach(t=> t.addEventListener("click",()=>show(t.dataset.view)));
+boot();
+</script>
+</body>
+</html>
